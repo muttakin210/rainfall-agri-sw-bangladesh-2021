@@ -23,8 +23,8 @@ defensible analysis.
 | Rainfall (mm) | ERA5-Land Monthly Aggregated `total_precipitation_sum` (Earth Engine) | ~11 km | monthly |
 | Air temperature (°C) | ERA5-Land `temperature_2m` (Earth Engine) | ~11 km | monthly |
 | Topsoil moisture (m³/m³) | ERA5-Land `volumetric_soil_water_layer_1` (0–7 cm, Earth Engine) | ~11 km | monthly |
-| Cropland % | ESA WorldCover 2021 v200, class 40 (Earth Engine) | 10 m | annual |
-| Tree cover % | ESA WorldCover 2021 v200, class 10 (Earth Engine) | 10 m | annual |
+| Cropland % | ESA WorldCover 2021 v200, class 40 (ESA S3, no auth) | 10 m | annual |
+| Tree cover % | ESA WorldCover 2021 v200, class 10 (ESA S3, no auth) | 10 m | annual |
 | Population density | WorldPop 2021 constrained 1 km, R2025A (direct download) | 1 km | annual |
 | District boundaries | HDX COD-AB Bangladesh, ADM2 (CKAN API) | vector | — |
 
@@ -34,12 +34,14 @@ Annual land-cover and population values are repeated across the 12 months, as re
 
 1. Open `notebooks/rainfall_agri_sw_bangladesh_2021.ipynb` on Kaggle.
 2. **Settings → Internet → On.**
-3. In the Earth Engine cell, set `GEE_PROJECT` to your Earth Engine / Google Cloud project id,
-   then run the auth cell (sign in once).
-4. Run all cells. Outputs are written to `outputs/`.
+3. Run Sections 1–4 (setup, boundaries, WorldCover, WorldPop) — **no authentication needed**.
+4. In Section 5, set `GEE_PROJECT` to your Earth Engine / Google Cloud project id and run the
+   auth cell once (this is the only sign-in). Then run the rest.
+5. Outputs are written to `outputs/`.
 
-No manual GIS editing is required — acquisition, subsetting, zonal statistics, the dataset,
-the chart and the map are all scripted.
+Only the ERA5-Land climate section (5) uses Earth Engine; everything else is auth-free. No
+manual GIS editing is required — acquisition, subsetting, zonal statistics, the dataset, the
+chart and the map are all scripted.
 
 ## Outputs
 
