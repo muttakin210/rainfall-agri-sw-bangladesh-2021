@@ -1,0 +1,12 @@
+# downloaded source data (reproducible from the notebook; not committed)
+bgd_adm/
+*.tif
+*.gpkg.zip
+bgd_pop_*.tif
+# python
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.venv/
+# keep outputs/ committed so results are visible, but ignore scratch
+*.tmp

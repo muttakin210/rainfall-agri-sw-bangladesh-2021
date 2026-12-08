@@ -1,0 +1,12 @@
+# Rainfall & Agricultural Areas of Coastal SW Bangladesh, 2021 (Task 2)
+# Python 3.10+. On Kaggle only earthengine-api and rasterstats usually need installing.
+earthengine-api>=0.1.390
+geopandas>=0.14
+rasterio>=1.3
+rasterstats>=0.19
+pandas>=2.0
+numpy>=1.24
+scipy>=1.10
+matplotlib>=3.7
+mapclassify>=2.6
+requests>=2.31
