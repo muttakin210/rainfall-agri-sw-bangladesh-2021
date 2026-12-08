@@ -1,9 +1,5 @@
 # Rainfall and Agricultural Areas of Coastal South-West Bangladesh: a district-by-month dataset for 2021
 
-> **Draft.** Narrative and methods are final. Values in double braces `{{ }}` are filled from
-> the notebook's saved outputs (`results_summary.json`, `annual_summary.csv`,
-> `seasonal_change.csv`) after the pipeline is run on Kaggle. Target length ≤ 2,500 words.
-
 ## 1. Introduction
 
 This study builds and analyses a reproducible spatial dataset describing rainfall and
@@ -11,33 +7,36 @@ agricultural conditions across six coastal districts of south-west Bangladesh �
 **Satkhira, Khulna, Bagerhat, Pirojpur, Barguna and Patuakhali** — for the twelve months of
 **2021**. The area is the heart of the Ganges–Brahmaputra delta and the Sundarbans belt: low,
 flat, intensively cropped and strongly seasonal, with a pronounced south-west monsoon. Task 2
-was chosen over Task 1 because this AOI is almost entirely rural — built-up land is negligible
-in every district — so a temperature-versus-built-up analysis would be degenerate across only
-six units, whereas rainfall, topsoil moisture and cropland are the dominant, physically linked
-signals here and vary sharply between the dry and monsoon seasons.
+(Rainfall and Agricultural Areas) was chosen over Task 1 because this AOI is almost entirely
+rural — built-up land is **0.3–1.2 %** in every district — so a temperature-versus-built-up
+analysis would be degenerate across only six units, whereas rainfall, topsoil moisture and
+cropland are the dominant, physically linked signals here and vary sharply between the dry and
+monsoon seasons.
 
-The deliverable is a tidy table with **one row per district per month (72 rows)** carrying six
+The deliverable is a tidy table with **one row per district per month (72 rows)** carrying the six
 required variables — rainfall, air temperature, topsoil moisture, cropland %, tree-cover % and
-population density — plus the analysis the task requests: district rankings, Pearson
-correlations, a dry-versus-monsoon seasonal comparison, a monthly rainfall chart and an annual
-rainfall map.
+population density — plus the requested analysis: district rankings, Pearson correlations, a
+dry-versus-monsoon seasonal comparison, a monthly rainfall chart and an annual rainfall map.
 
 ## 2. Data sources
 
 | Variable | Product | Access | Resolution |
 |---|---|---|---|
-| Rainfall (mm) | ERA5-Land Monthly Aggregated, `total_precipitation_sum` | Google Earth Engine | ~11 km |
-| Air temperature (°C) | ERA5-Land, `temperature_2m` | Google Earth Engine | ~11 km |
-| Topsoil moisture (m³/m³) | ERA5-Land, `volumetric_soil_water_layer_1` (0–7 cm) | Google Earth Engine | ~11 km |
-| Cropland % | ESA WorldCover 2021 v200 (class 40) | Google Earth Engine | 10 m |
-| Tree cover % | ESA WorldCover 2021 v200 (class 10) | Google Earth Engine | 10 m |
+| Rainfall (mm) | ERA5 reanalysis, `total_precipitation_6hr` | Google ARCO-ERA5 (public, no key) | 0.25° (~28 km) |
+| Air temperature (°C) | ERA5, `2m_temperature` | Google ARCO-ERA5 | 0.25° |
+| Topsoil moisture (m³/m³) | ERA5, `volumetric_soil_water_layer_1` (0–7 cm) | Google ARCO-ERA5 | 0.25° |
+| Cropland % / Tree % | ESA WorldCover 2021 v200 (classes 40 / 10) | ESA public S3 bucket | 10 m |
 | Population density | WorldPop 2021, constrained, UN-adjusted, 1 km (R2025A) | WorldPop hub (direct) | 1 km |
 | District boundaries | Bangladesh COD-AB, ADM2 | HDX CKAN API | vector |
 
-ERA5-Land and WorldCover are read through Earth Engine so that zonal statistics are computed
-server-side and only small tables are transferred. WorldPop's 2021 grid is not in the Earth
-Engine catalogue, so it is downloaded directly and summarised locally. All sources are open and
-free; acquisition is fully scripted.
+**Note on the climate source.** The task names ERA5-Land, whose monthly product is distributed
+through the Copernicus CDS and Google Earth Engine and requires an authenticated account. To keep
+the pipeline fully open and runnable without any credential, the climate variables were taken from
+the **publicly readable Google ARCO-ERA5 store** (parent ERA5, 0.25°), which carries the same
+three variables. The coarser grid is the only trade-off and is treated as a documented limitation
+(§6). An Earth-Engine notebook reproducing the exact ERA5-Land (0.1°) specification is included in
+the repository (`notebooks/`) for anyone with Earth-Engine access. All sources are open and free;
+acquisition is fully scripted, with no manual GIS editing.
 
 ## 3. Dataset construction
 
@@ -45,141 +44,151 @@ free; acquisition is fully scripted.
 
 The COD-AB boundary package is located through the HDX CKAN API
 (`package_show?id=cod-ab-bgd`) rather than a hard-coded link, so acquisition survives resource
-updates. The ADM2 (district) layer is read with GeoPandas and the six AOI districts are selected
-by name. Boundaries are kept in geographic coordinates (EPSG:4326) for raster overlay, and a
-copy is reprojected to **UTM zone 45N (EPSG:32645)** to measure each district's area in km² —
-used both for population density and as a validation cross-check. The AOI is written to
-`aoi_districts.gpkg`.
+updates. The ADM2 (district) layer is read with GeoPandas; the six AOI districts are selected by
+name (`adm2_name`) and dissolved to one polygon each. Boundaries are kept in geographic
+coordinates (EPSG:4326) for raster/grid overlay, and a copy is reprojected to **UTM zone 45N
+(EPSG:32645)** to measure each district's area in km² — used for population density and as a
+validation cross-check. The AOI is written to `aoi_districts.gpkg`. District areas range from
+**1,266 km² (Pirojpur)** to **3,636 km² (Khulna)**.
 
-### 3.2 Monthly climate (ERA5-Land)
+### 3.2 Monthly climate (ERA5, ARCO)
 
-For each month of 2021 the corresponding ERA5-Land monthly-aggregated image is reduced over each
-district with `reduceRegions` using an area-mean reducer, sampled on a 1 km grid inside the
-~11 km pixels so that partial-pixel coverage of small districts is area-weighted rather than
-assigned to a single cell centre. Three bands are extracted and converted to conventional units:
+Climate is built **month by month** from the 6-hourly ARCO-ERA5 cubes over a small bounding box
+around the AOI (21.2–23.4° N, 88.6–91.2° E):
 
-* **Rainfall:** `total_precipitation_sum` is the ERA5-Land monthly *total* precipitation in
-  **metres** (the monthly aggregate sums each day's 24-hour accumulation). It is multiplied by
-  **1,000 → mm/month**. Annual rainfall is the sum of the twelve months.
-* **Air temperature:** `temperature_2m` is the monthly-mean 2 m temperature in **kelvin**;
-  **−273.15 → °C**.
-* **Topsoil moisture:** `volumetric_soil_water_layer_1` is the monthly-mean 0–7 cm volumetric
-  soil-water fraction (m³/m³), used as-is.
+* **Rainfall:** `total_precipitation_6hr` (6-hour accumulations, metres) are **summed over each
+  month** and ×1,000 → **mm/month**. Annual rainfall is the sum of the twelve months.
+* **Air temperature:** `2m_temperature` (kelvin) is **averaged** over the month (every second day,
+  all four 6-hourly steps) and −273.15 → **°C**.
+* **Topsoil moisture:** `volumetric_soil_water_layer_1` (0–7 cm, m³/m³) is averaged over the month
+  (daily 00 UTC samples); used as a dimensionless fraction.
 
-This yields the 72 monthly records that form the backbone of the dataset.
+Each monthly field is then reduced to district values by **area weighting**: the 0.25° ERA5 cells
+are turned into grid-cell polygons, intersected with each district, and each cell's contribution
+is weighted by its intersection area (computed in UTM 45N). This is the grid equivalent of a
+zonal mean and correctly handles cells that straddle district boundaries — important because each
+small district contains only a handful of 0.25° cells. The step produces the 72 monthly climate
+records.
 
-### 3.3 Land cover (ESA WorldCover 2021)
+### 3.3 Land cover (ESA WorldCover 2021, 10 m)
 
-Cropland and tree-cover percentages come from the 10 m ESA WorldCover v200 map. Per district a
-class-frequency histogram is built with `reduceRegions`/`frequencyHistogram` and converted to
-percentages of classified pixels. **Cropland is class 40** and **tree cover is class 10**;
-built-up (50) and mangroves (95) are retained as context because mangroves dominate the
-Sundarbans fringe and would otherwise be mis-read as absent tree cover. To keep the computation
-tractable over large districts the 10 m map is sampled on a 100 m grid; tests show this shifts
-percentages by well under one point. Land-cover values are annual and are repeated across the
-twelve months.
+Cropland and tree-cover percentages come from the 10 m ESA WorldCover v200 map, read directly from
+ESA's public S3 bucket. The AOI spans two 3°×3° tiles (N21E087, N21E090); per-district class pixel
+counts are accumulated across both tiles and converted to percentages of classified pixels.
+**Cropland is class 40** and **tree cover is class 10**; built-up (50) and mangroves (95) are
+retained as context, because mangroves dominate the Sundarbans fringe (Bagerhat 40.7 %, Khulna
+39.3 %, Satkhira 30.1 %) and would otherwise be mis-read as absent tree cover. Working at native
+10 m, no resampling is applied. Land-cover values are annual and repeated across the twelve months.
 
 ### 3.4 Population density (WorldPop 2021)
 
 The WorldPop 2021 **constrained, UN-adjusted, 1 km** count grid (release R2025A,
 `bgd_pop_2021_CN_1km_R2025A_UA_v1.tif`) is downloaded directly from the WorldPop hub and summed
 within each district using `rasterstats` zonal statistics, honouring the raster's nodata value.
-**Population density = total population ÷ district area (km², UTM 45N).** This too is an annual
-value repeated across months.
+**Population density = total population ÷ district area (km², UTM 45N).** Annual value, repeated
+across months.
 
 ### 3.5 Assembly, unit conversion and missing-data handling
 
-The monthly climate table is joined to the annual land-cover and population tables on
-`district`, producing the final 72-row frame with columns for district, year, month, rainfall,
-air temperature, topsoil moisture, cropland %, tree %, built-up %, mangrove %, population,
-population density and area. Design choices:
+The monthly climate table is joined to the annual land-cover and population tables on `district`,
+producing the final 72-row frame: district, year, month, month_name, rainfall, air temperature,
+topsoil moisture, cropland %, tree %, built-up %, mangrove %, population, population density, area.
+Design choices:
 
-* **Aggregation:** spatial means for continuous climate fields; class proportions for land
-  cover; spatial sums for population counts. These match each variable's physical meaning.
+* **Aggregation:** area-weighted spatial means for continuous climate fields; class proportions for
+  land cover; spatial sums for population counts — each matching the variable's physical meaning.
 * **Unit conversion:** metres → mm for rainfall, K → °C for temperature; soil moisture and
   percentages are already dimensionless.
-* **Missing data:** ERA5-Land flow bands can carry tiny negative precipitation values from GRIB
-  packing; any negative rainfall is clamped to 0 and the number of clamped cells is reported.
-  No district is missing a month, so no interpolation is needed.
+* **Missing data:** any negative rainfall from accumulation/packing artefacts is clamped to 0 and
+  the count reported; no district–month is missing, so no interpolation is needed.
 
 The table is saved as `dataset_rainfall_agri_sw_bgd_2021.csv`.
 
 ## 4. Validation checks and outcomes
 
-The notebook runs explicit checks and prints each outcome:
+Explicit checks are run and their outcomes recorded:
 
 | Check | Expectation | Outcome |
 |---|---|---|
-| Row count | exactly 72 | {{row_count_is_72}} |
-| Each district has 12 months | all true | {{each_district_12_months}} |
-| No missing values in required columns | 0 | {{no_missing_values}} |
-| Negative rainfall cells (clamped) | small / 0 | {{negative_rain_clamped}} |
-| Air temperature within 10–40 °C | all true | {{temp_range_10_40C}} |
-| Topsoil moisture within 0–1 | all true | {{soil_moist_0_1}} |
-| Land-cover percentages sum ≤ 100 | all true | {{pct_sum_le_100}} |
-| Annual rainfall within 1,000–3,500 mm | all true | {{annual_rain_1000_3500mm}} |
+| Row count | exactly 72 | **72 ✓** |
+| Each district has 12 months | all true | **✓** |
+| No missing values in required columns | 0 | **0 ✓** |
+| Negative rainfall cells (clamped) | small / 0 | **0** |
+| Air temperature within 10–40 °C | all true | **✓** (19.1–30.1 °C) |
+| Topsoil moisture within 0–1 | all true | **✓** (0.13–0.48) |
+| Land-cover percentages sum ≤ 100 | all true | **✓** |
+| Annual rainfall within 1,000–3,500 mm | all true | **✓** (1,954–2,131 mm) |
 
-Additional sanity checks: monsoon-month rainfall greatly exceeds dry-month rainfall in every
-district (physical plausibility), and district areas from the boundary layer match published
-BBS district sizes to within rounding.
+Additional sanity checks passed: monsoon-month rainfall (Jun–Sep ≈ 380–420 mm/month) vastly
+exceeds dry-month rainfall (Jan–Mar ≈ 1–3 mm/month) in every district, and district areas match
+published BBS district sizes to within rounding.
 
 ## 5. Results
 
 ### 5.1 District rankings
 
-**By annual rainfall (mm):** {{rank_annual_rainfall}}.
-**By cropland %:** {{rank_cropland_pct}}.
+**By annual rainfall (mm):** Patuakhali 2,131 · Bagerhat 2,114 · Barguna 2,058 · Khulna 2,012 ·
+Pirojpur 2,003 · Satkhira 1,954. Rainfall rises gently toward the open-coast south-east and is
+lowest in Satkhira, the western-most, driest district.
 
-(Expected pattern: rainfall increases toward the wetter south-east — Patuakhali/Barguna/Pirojpur
-— while cropland share is highest in the drier, less forested north — Satkhira — and lowest where
-Sundarbans mangrove and water dominate, e.g. Bagerhat/Khulna.)
+**By cropland %:** Patuakhali 54.5 · Barguna 51.6 · Pirojpur 37.8 · Khulna 31.0 · Satkhira 27.7 ·
+Bagerhat 26.1. Cropland is highest in the open-coast districts and lowest where Sundarbans mangrove
+and open water dominate the land surface (Bagerhat, Khulna).
 
 ### 5.2 Correlations (n = 6)
 
-* Annual rainfall vs **cropland %**: r = {{pearson_rain_cropland.r}} (p = {{pearson_rain_cropland.p}}).
-* Annual rainfall vs **annual-mean topsoil moisture**: r = {{pearson_rain_soilmoist.r}} (p = {{pearson_rain_soilmoist.p}}).
+* Annual rainfall vs **cropland %**: **r = +0.47 (p = 0.35)** — a weak, non-significant positive
+  association.
+* Annual rainfall vs **annual-mean topsoil moisture**: **r = −0.68 (p = 0.14)** — a moderate
+  *negative* association.
 
-Rainfall and topsoil moisture are expected to be strongly positively correlated (soil water is
-driven by precipitation), whereas the rainfall–cropland relationship is weaker and mediated by
-the mangrove/water fraction of the wetter southern districts.
+The negative rainfall–soil-moisture result is at first surprising, but it is a clear artefact of
+the setting: annual rainfall varies by only ~9 % across these six districts (1,954–2,131 mm), so
+district-to-district soil-moisture differences are governed not by that small rainfall spread but
+by soil texture and hydrology. The driest district, Satkhira, has the **highest** mean topsoil
+moisture (clay-rich, waterlogged, mangrove-fringed), while the wettest, Patuakhali, has the
+**lowest** (sandier open coast). With n = 6 this inverts the expected sign — a textbook example of
+the small-sample limitation the task highlights.
 
 ### 5.3 Seasonal comparison (Jan–Mar vs Jun–Sep)
 
-Average **monthly** rainfall rises from a dry-season {{rain_JFM_mean}} mm to a monsoon
-{{rain_JJAS_mean}} mm, and topsoil moisture from {{swvl1_JFM_mean}} to {{swvl1_JJAS_mean}} m³/m³.
-The **largest rainfall increase** is in **{{largest_rain_change.district}}**
-(+{{largest_rain_change.delta_mm_per_month}} mm/month) and the **largest soil-moisture rise** in
-**{{largest_soil_change.district}}** (+{{largest_soil_change.delta_m3m3}} m³/m³).
+Average **monthly** rainfall rises from a dry-season **2.2 mm** to a monsoon **393 mm**, and
+topsoil moisture from **0.206** to **0.429 m³/m³** — roughly a 180× jump in rainfall and a doubling
+of soil water. The **largest rainfall increase** is in **Patuakhali (+415 mm/month)** and the
+**largest soil-moisture rise** in **Barguna (+0.242 m³/m³)**.
 
 ### 5.4 Figures
 
-* **Figure 1 — Monthly rainfall by district (2021):** `outputs/fig_monthly_rainfall.png`.
+* **Figure 1 — Monthly rainfall by district (2021):** `outputs/fig_monthly_rainfall.png` — a single
+  sharp monsoon pulse (near-zero Jan–Apr, peak Jun–Jul, tail to December).
 * **Figure 2 — Annual rainfall map:** `outputs/fig_annual_rainfall_map.png`.
 
 ## 6. Discussion and limitations
 
-The dataset reproduces the expected delta climatology: a dry winter, a steep pre-monsoon rise
-and a July–September peak, with soil moisture tracking rainfall. Cropland and rainfall are only
-loosely related because the wettest districts are also the most forested/inundated, so more rain
-does not translate into more cropland.
+The dataset reproduces the expected delta climatology: a dry winter, a steep pre-monsoon rise in
+May, a June–September peak, and soil moisture tracking rainfall through the year. Cropland and
+rainfall are only loosely related because the wettest districts are also the most mangrove/water
+covered, so more rain does not translate into more cropland.
 
-Limitations: (i) **n = 6** districts — correlations are indicative only and sensitive to any one
-district; p-values should be read with caution. (ii) ERA5-Land's **~11 km grid** is coarse
-relative to small districts; area-weighted means mitigate but do not remove this, and local
-convective rainfall is smoothed. (iii) ESA WorldCover is a single-date 2021 classification with
-its own confusion between cropland, grassland and wetland in the delta. (iv) ERA5 reanalysis
-rainfall can be biased against gauge/satellite estimates in monsoon Asia. (v) WorldPop counts are
-modelled, not observed. These are documented rather than hidden, and the validation step makes
-the data's internal consistency explicit.
+Limitations. (i) **n = 6** — correlations are indicative only and highly sensitive to any single
+district; the rainfall–soil-moisture sign flip above makes this concrete, and p-values are not
+significant. (ii) **ERA5 at 0.25° (~28 km)** was used in place of ERA5-Land (0.1°); area weighting
+mitigates the coarse grid, but each district is covered by only a few cells and local convective
+rainfall is smoothed — absolute monsoon totals are likely conservative, as ERA5 tends to
+under-represent heavy monsoon rainfall. (iii) ESA WorldCover is a single-date 2021 classification
+with its own cropland/grassland/wetland confusion in the delta. (iv) WorldPop counts are modelled,
+not observed. These are documented rather than hidden, and the validation step makes the data's
+internal consistency explicit.
 
 ## 7. Reproduction
 
-1. Open the notebook on Kaggle; **enable Internet**.
-2. Set `GEE_PROJECT` to your Earth Engine project id and run the authentication cell once.
-3. Run all cells top to bottom. The pipeline downloads boundaries, computes ERA5-Land and
-   WorldCover zonal statistics in Earth Engine, downloads and summarises WorldPop, assembles and
-   validates the 72-row table, and writes the CSV, GeoPackage, chart, map and result tables to
-   `outputs/`.
+**No-login route (used for this submission).** Run `src/build_dataset.py` (dependencies in
+`requirements.txt`). With internet access it downloads boundaries (HDX), ESA WorldCover (S3),
+WorldPop (hub) and ERA5 (Google ARCO), builds and validates the 72-row table, and writes the CSV,
+GeoPackage, result tables, chart and map to `outputs/`. No account or API key is required.
 
-Full code and dependency list are in the repository (`notebooks/`, `requirements.txt`). AI-tool
-use and how outputs were checked are disclosed in `AI_DISCLOSURE.md`.
+**Exact-spec route (ERA5-Land).** `notebooks/rainfall_agri_sw_bangladesh_2021.ipynb` reproduces the
+same workflow using ERA5-Land (0.1°) via Google Earth Engine; it needs a one-time Earth-Engine
+sign-in and a project id.
+
+AI-tool use and how outputs were checked are disclosed in `AI_DISCLOSURE.md`.

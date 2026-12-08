@@ -1,7 +1,9 @@
-# downloaded source data (reproducible from the notebook; not committed)
+# downloaded source data (reproducible from the pipeline; not committed)
+data/
 bgd_adm/
 *.tif
 *.gpkg.zip
+*.partial.csv
 bgd_pop_*.tif
 # python
 __pycache__/

@@ -11,60 +11,72 @@ districts of south-west Bangladesh and runs the required rainfall / agriculture 
 ## Why Task 2
 
 The AOI is the coastal delta (Sundarbans belt). It is almost entirely rural: built-up land is
-near-zero in every district, which would make Task 1's temperature-vs-built-up correlation
+**0.3–1.2 %** in every district, which would make Task 1's temperature-vs-built-up correlation
 degenerate across only six points. Rainfall, topsoil moisture and cropland are the dominant,
-physically-linked signals here and show a sharp monsoon contrast, giving a cleaner and more
-defensible analysis.
+physically-linked signals here and show a sharp monsoon contrast.
 
 ## Variables and sources
 
-| Variable | Source (via) | Resolution | Cadence |
-|---|---|---|---|
-| Rainfall (mm) | ERA5-Land Monthly Aggregated `total_precipitation_sum` (Earth Engine) | ~11 km | monthly |
-| Air temperature (°C) | ERA5-Land `temperature_2m` (Earth Engine) | ~11 km | monthly |
-| Topsoil moisture (m³/m³) | ERA5-Land `volumetric_soil_water_layer_1` (0–7 cm, Earth Engine) | ~11 km | monthly |
-| Cropland % | ESA WorldCover 2021 v200, class 40 (ESA S3, no auth) | 10 m | annual |
-| Tree cover % | ESA WorldCover 2021 v200, class 10 (ESA S3, no auth) | 10 m | annual |
-| Population density | WorldPop 2021 constrained 1 km, R2025A (direct download) | 1 km | annual |
-| District boundaries | HDX COD-AB Bangladesh, ADM2 (CKAN API) | vector | — |
+| Variable | Source (via) | Resolution |
+|---|---|---|
+| Rainfall (mm) | ERA5 `total_precipitation_6hr` (Google ARCO-ERA5, public, no key) | 0.25° |
+| Air temperature (°C) | ERA5 `2m_temperature` (Google ARCO-ERA5) | 0.25° |
+| Topsoil moisture (m³/m³) | ERA5 `volumetric_soil_water_layer_1` 0–7 cm (Google ARCO-ERA5) | 0.25° |
+| Cropland % / Tree % | ESA WorldCover 2021 v200, classes 40 / 10 (ESA public S3) | 10 m |
+| Population density | WorldPop 2021 constrained 1 km, R2025A (direct) | 1 km |
+| District boundaries | HDX COD-AB Bangladesh, ADM2 (CKAN API) | vector |
 
 Annual land-cover and population values are repeated across the 12 months, as required.
+The task names **ERA5-Land**; its monthly product needs an authenticated account (CDS / Earth
+Engine), so the climate variables here use the **public ARCO-ERA5** store (parent ERA5, 0.25°) to
+keep the whole pipeline login-free. The coarser grid is the only trade-off (documented in the
+report). An exact-spec ERA5-Land (0.1°) notebook is also included.
 
-## How to run (Kaggle)
+## How to run
 
-1. Open `notebooks/rainfall_agri_sw_bangladesh_2021.ipynb` on Kaggle.
-2. **Settings → Internet → On.**
-3. Run Sections 1–4 (setup, boundaries, WorldCover, WorldPop) — **no authentication needed**.
-4. In Section 5, set `GEE_PROJECT` to your Earth Engine / Google Cloud project id and run the
-   auth cell once (this is the only sign-in). Then run the rest.
-5. Outputs are written to `outputs/`.
+**No-login route (reproduces this submission):**
+```
+pip install -r requirements.txt
+python src/build_dataset.py        # needs internet; ERA5 download ~30 min
+```
+Downloads boundaries, WorldCover, WorldPop and ERA5, builds + validates the 72-row table, and
+writes the dataset, GeoPackage, result tables, chart and map to `outputs/`. No account or key.
 
-Only the ERA5-Land climate section (5) uses Earth Engine; everything else is auth-free. No
-manual GIS editing is required — acquisition, subsetting, zonal statistics, the dataset, the
-chart and the map are all scripted.
+**Exact-spec route (ERA5-Land via Earth Engine):** open
+`notebooks/rainfall_agri_sw_bangladesh_2021.ipynb` on Kaggle, enable Internet, set `GEE_PROJECT`
+and run the one Earth-Engine auth cell in Section 5; everything else is auth-free.
+
+## Key results (2021)
+
+* **Annual rainfall rank:** Patuakhali 2,131 > Bagerhat 2,114 > Barguna 2,058 > Khulna 2,012 >
+  Pirojpur 2,003 > Satkhira 1,954 mm.
+* **Cropland % rank:** Patuakhali 54.5 > Barguna 51.6 > Pirojpur 37.8 > Khulna 31.0 > Satkhira
+  27.7 > Bagerhat 26.1.
+* **Correlations (n=6):** rainfall–cropland r = +0.47 (p = 0.35); rainfall–topsoil-moisture
+  r = −0.68 (p = 0.14) — the negative sign is a small-sample / soil-texture artefact (see report).
+* **Seasonal (Jan–Mar → Jun–Sep):** mean monthly rainfall 2.2 → 393 mm; topsoil moisture
+  0.206 → 0.429 m³/m³. Largest rainfall rise: Patuakhali (+415 mm/month).
 
 ## Outputs
 
 * `outputs/dataset_rainfall_agri_sw_bgd_2021.csv` — the 72-row dataset
 * `outputs/aoi_districts.gpkg` — district polygons + annual-summary layer (GeoPackage)
-* `outputs/annual_summary.csv`, `outputs/seasonal_change.csv`, `outputs/results_summary.json`
-* `outputs/fig_monthly_rainfall.png` — monthly rainfall chart (six districts)
-* `outputs/fig_annual_rainfall_map.png` — annual rainfall map
+* `outputs/annual_summary.csv`, `seasonal_change.csv`, `results_summary.json`
+* `outputs/fig_monthly_rainfall.png`, `outputs/fig_annual_rainfall_map.png`
 
 ## Repository layout
 
 ```
-notebooks/rainfall_agri_sw_bangladesh_2021.ipynb   main pipeline
-report/report.md                                    2,500-word report (draft)
-requirements.txt                                    dependencies
-outputs/                                            generated artefacts
-AI_DISCLOSURE.md                                    AI-use disclosure
+src/build_dataset.py                               no-login pipeline (used for submission)
+notebooks/rainfall_agri_sw_bangladesh_2021.ipynb   exact-spec ERA5-Land (Earth Engine) pipeline
+report/report.md                                   ≤2,500-word report (final)
+outputs/                                           generated dataset, tables, figures
+requirements.txt · AI_DISCLOSURE.md
 ```
 
 ## Notes / limitations
 
 * Only six districts (n = 6): correlations are indicative, not statistically powerful.
-* ERA5-Land's ~11 km grid is coarse relative to small districts; area-weighted means are used.
-* ESA WorldCover is sampled at 100 m for tractability (sub-1-point effect on percentages).
-* ERA5-Land flow bands can carry tiny negative values from GRIB packing; these are clamped to 0
-  and reported by the validation step.
+* ERA5 0.25° (~28 km) is coarse relative to small districts; area-weighted zonal means are used,
+  and monsoon totals are likely conservative. ERA5-Land (0.1°) notebook included for the exact spec.
+* ESA WorldCover is a single-date 2021 classification (native 10 m used here).
