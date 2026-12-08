@@ -20,5 +20,9 @@ numpy>=1.24
 scipy>=1.10
 matplotlib>=3.7
 mapclassify>=2.6
-# optional: exact-spec ERA5-Land notebook only
+# exact-spec ERA5-Land via Copernicus CDS (src/build_era5land_cds.py)
+cdsapi>=0.7
+netCDF4>=1.6
+h5netcdf>=1.2
+# optional: exact-spec ERA5-Land notebook (Earth Engine route) only
 earthengine-api>=0.1.390

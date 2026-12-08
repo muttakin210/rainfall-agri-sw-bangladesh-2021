@@ -17,3 +17,5 @@ __pycache__/
 outputs/report.html
 # packaged submission bundle (redundant with the repo)
 Md_Muttakin_submission.zip
+# run logs
+*.log

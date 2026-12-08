@@ -2,27 +2,27 @@
   "rank_annual_rainfall": [
     [
       "Patuakhali",
-      2131
-    ],
-    [
-      "Bagerhat",
       2114
     ],
     [
-      "Barguna",
-      2058
+      "Bagerhat",
+      2097
     ],
     [
-      "Khulna",
-      2012
+      "Barguna",
+      2017
     ],
     [
       "Pirojpur",
-      2003
+      2008
+    ],
+    [
+      "Khulna",
+      2001
     ],
     [
       "Satkhira",
-      1954
+      1968
     ]
   ],
   "rank_cropland_pct": [
@@ -48,29 +48,29 @@
     ],
     [
       "Bagerhat",
-      26.11
+      26.12
     ]
   ],
   "pearson_rain_cropland": {
-    "r": 0.467,
-    "p": 0.351
+    "r": 0.356,
+    "p": 0.489
   },
   "pearson_rain_soilmoist": {
-    "r": -0.683,
-    "p": 0.135
+    "r": -0.339,
+    "p": 0.51
   },
   "largest_rain_change": {
     "district": "Patuakhali",
-    "delta_mm_per_month": 415.0
+    "delta_mm_per_month": 410.5
   },
   "largest_soil_change": {
     "district": "Barguna",
-    "delta_m3m3": 0.242
+    "delta_m3m3": 0.27
   },
   "season_means": {
-    "rain_JFM": 2.2,
-    "rain_JJAS": 393.0,
-    "swvl1_JFM": 0.206,
-    "swvl1_JJAS": 0.429
+    "rain_JFM": 2.3,
+    "rain_JJAS": 389.5,
+    "swvl1_JFM": 0.19,
+    "swvl1_JJAS": 0.439
   }
 }
