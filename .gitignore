@@ -12,3 +12,6 @@ __pycache__/
 .venv/
 # keep outputs/ committed so results are visible, but ignore scratch
 *.tmp
+
+# report build artifact
+outputs/report.html
