@@ -15,3 +15,5 @@ __pycache__/
 
 # report build artifact
 outputs/report.html
+# packaged submission bundle (redundant with the repo)
+Md_Muttakin_submission.zip

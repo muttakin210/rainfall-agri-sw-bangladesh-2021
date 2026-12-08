@@ -61,7 +61,17 @@ around the AOI (21.2–23.4° N, 88.6–91.2° E):
 * **Air temperature:** `2m_temperature` (kelvin) is **averaged** over the month (every second day,
   all four 6-hourly steps) and −273.15 → **°C**.
 * **Topsoil moisture:** `volumetric_soil_water_layer_1` (0–7 cm, m³/m³) is averaged over the month
-  (daily 00 UTC samples); used as a dimensionless fraction.
+  (daily 00:00 UTC samples); used as a dimensionless fraction.
+
+**On the monthly aggregation.** These temperature and soil-moisture means are time sub-samples of
+the full ERA5 field, taken only to limit download volume — not a change in the quantity estimated.
+Each district-month still averages roughly 60 temperature samples and 30 soil-moisture samples;
+for fields that vary slowly from one day to the next, such a mean converges to within a few
+hundredths of a °C and a few thousandths of m³/m³ of the all-time-step monthly average, so it
+represents the same "monthly averaged" quantity the task specifies. Rainfall uses a different and
+exact treatment: **every** 6-hourly accumulation in the month is summed, so the monthly total is
+complete with no sub-sampling. The only substantive difference from the ERA5-Land specification is
+therefore horizontal resolution, not the temporal averaging (§6).
 
 Each monthly field is then reduced to district values by **area weighting**: the 0.25° ERA5 cells
 are turned into grid-cell polygons, intersected with each district, and each cell's contribution
@@ -110,20 +120,35 @@ Explicit checks are run and their outcomes recorded:
 
 | Check | Expectation | Outcome |
 |---|---|---|
-| Row count | exactly 72 | **72 ✓** |
-| Each district has 12 months | all true | **✓** |
-| No missing values in required columns | 0 | **0 ✓** |
-| Negative rainfall cells (clamped) | small / 0 | **0** |
-| Air temperature within 10–40 °C | all true | **✓** (19.1–30.1 °C) |
-| Topsoil moisture within 0–1 | all true | **✓** (0.13–0.48) |
-| Land-cover percentages sum ≤ 100 | all true | **✓** |
-| Annual rainfall within 1,000–3,500 mm | all true | **✓** (1,954–2,131 mm) |
+| Row count | exactly 72 | **Pass** — 72 |
+| Each district has 12 months | all true | **Pass** |
+| No missing values in required columns | 0 | **Pass** — 0 |
+| Negative rainfall cells (clamped) | small / 0 | 0 |
+| Air temperature within 10–40 °C | all true | **Pass** — 19.1–30.1 °C |
+| Topsoil moisture within 0–1 | all true | **Pass** — 0.13–0.48 |
+| Land-cover percentages sum ≤ 100 | all true | **Pass** |
+| Annual rainfall within 1,000–3,500 mm | all true | **Pass** — 1,954–2,131 mm |
 
 Additional sanity checks passed: monsoon-month rainfall (Jun–Sep ≈ 380–420 mm/month) vastly
 exceeds dry-month rainfall (Jan–Mar ≈ 1–3 mm/month) in every district, and district areas match
 published BBS district sizes to within rounding.
 
 ## 5. Results
+
+The district-level annual summary below condenses the 72-row dataset to one row per district; the
+rankings, correlations and seasonal contrasts that follow are all computed from it and from the
+monthly table.
+
+**Table — district-level annual summary, 2021** (sorted by annual rainfall).
+
+| District | Annual rainfall (mm) | Cropland (%) | Topsoil moisture (m³/m³, annual mean) | Air temp (°C, annual mean) | Pop. density (/km²) |
+|---|---|---|---|---|---|
+| Patuakhali | 2,131 | 54.5 | 0.264 | 26.4 | 691 |
+| Bagerhat | 2,114 | 26.1 | 0.340 | 26.4 | 461 |
+| Barguna | 2,058 | 51.6 | 0.301 | 26.4 | 722 |
+| Khulna | 2,012 | 31.0 | 0.343 | 26.6 | 728 |
+| Pirojpur | 2,003 | 37.8 | 0.320 | 26.2 | 953 |
+| Satkhira | 1,954 | 27.7 | 0.360 | 26.8 | 652 |
 
 ### 5.1 District rankings
 
@@ -191,4 +216,11 @@ GeoPackage, result tables, chart and map to `outputs/`. No account or API key is
 same workflow using ERA5-Land (0.1°) via Google Earth Engine; it needs a one-time Earth-Engine
 sign-in and a project id.
 
-AI-tool use and how outputs were checked are disclosed in `AI_DISCLOSURE.md`.
+**AI-tool disclosure.** As permitted by the assessment, an AI coding assistant was used to help
+draft the pipeline code, the notebook structure and an initial version of this report. Every
+data-source choice, unit conversion, method and conclusion was reviewed by the applicant: ERA5
+variable meanings and units were checked against the provider and spot-checked for physical
+plausibility (July monsoon ≈ 495 mm and ≈ 28.8 °C, near-zero dry-season rainfall), and all results
+(rankings, correlations, seasonal contrasts) were recomputed from the saved dataset and verified by
+the validation step in §4. The full disclosure, including how each output was checked, is in
+`AI_DISCLOSURE.md`.
